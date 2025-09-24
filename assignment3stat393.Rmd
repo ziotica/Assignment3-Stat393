@@ -1,0 +1,391 @@
+---
+title: "Assignment 3"
+author: "Zion Swinburne"
+date: "2025-09-21"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE)
+```
+
+## Part 1
+
+```{r}
+# accessing the database
+library(pander)
+library(MASS)
+attach(Boston)
+head(Boston)
+```
+
+```{r}
+# define new variable, reciprocal of lstat
+lstatinv <- 1/lstat
+```
+
+### Model Fitting
+
+```{r}
+model1 <- lm(medv ~ dis + lstat + ptratio + rm, data = Boston)
+model2 <- lm(medv ~ age + dis + lstat + ptratio + rm, data = Boston)
+model3 <- lm(medv ~ dis + lstatinv + ptratio + rm, data = Boston)
+model4 <- lm(medv ~ age + dis + lstatinv + ptratio + rm, data = Boston)
+model5 <- lm(medv ~ dis + log(lstatinv) + ptratio + rm, data = Boston)
+model6 <- lm(medv ~ age + dis + log(lstatinv) + ptratio + rm, data = Boston)
+```
+
+```{r}
+# separated for readability
+summary(model1)
+```
+
+```{r}
+summary(model2)
+```
+
+```{r}
+summary(model3)
+```
+
+```{r}
+summary(model4)
+```
+
+```{r}
+summary(model5)
+```
+
+```{r}
+summary(model6)
+```
+
+### Model Selection and Discussion
+
+#### AIC Value Comparison
+
+```{r}
+pander(AIC(model1, model2 ,model3, model4, model5, model6))
+```
+
+-   With AIC, a lower value indicates a more preferred/better fitting model.
+
+-   `model5` and `model6` have the lowest AIC values, with `model5` being the lower of the two by 1. The remaining models have AIC values with a difference greater than 10 from those of models 5 and 6, making them very unlikely to be better fitting models.
+
+-   Because the differences between each model pair (1-2, 3-4, 5-6) do not exceed 2 points difference, the extra parameter of age included in the even numbered models isn't enough to overcome the preference to use as few predictors as possible. For the sake of ranking, we will prefer the smaller AIC value, while acknowledging that the difference is not significant and will require analysis using metrics.
+
+-   Model ranking:
+
+    1.  `model5`
+    2.  `model6`
+    3.  `model4`
+    4.  `model3`
+    5.  `model1`
+    6.  `model2`
+
+#### Adjusted R^2^ Value Comparison
+
+```{r}
+# SSE
+SSE1 <- sum((fitted(model1) - Boston$medv)^2)  
+SSE2 <- sum((fitted(model2) - Boston$medv)^2)
+SSE3 <- sum((fitted(model3) - Boston$medv)^2)
+SSE4 <- sum((fitted(model4) - Boston$medv)^2)
+SSE5 <- sum((fitted(model5) - Boston$medv)^2)
+SSE6 <- sum((fitted(model6) - Boston$medv)^2)
+
+SSE <- c(SSE1, SSE2, SSE3, SSE4, SSE5, SSE6)
+
+# SSR
+SSR1 <- sum((fitted(model1) - mean(Boston$medv))^2) 
+SSR2 <- sum((fitted(model2) - mean(Boston$medv))^2)
+SSR3 <- sum((fitted(model3) - mean(Boston$medv))^2)
+SSR4 <- sum((fitted(model4) - mean(Boston$medv))^2)
+SSR5 <- sum((fitted(model5) - mean(Boston$medv))^2)
+SSR6 <- sum((fitted(model6) - mean(Boston$medv))^2)
+
+SSR <- c(SSR1, SSR2, SSR3, SSR4, SSR5, SSR6)
+
+# SST
+SST <- SSR + SSE
+
+# RSE
+n <- length(Boston)
+
+p1 <- length(coef(model1))
+p2 <- length(coef(model2))
+p3 <- length(coef(model3))
+p4 <- length(coef(model4))
+p5 <- length(coef(model5))
+p6 <- length(coef(model6))
+
+p <- c(p1, p2, p3, p4, p5, p6)
+
+RSE <- sqrt(SSE/(n-p))
+R_sq = SSR/SST
+adj_R_sq = 1-(SSE/(n-p))/(SST/(n-1))
+
+# Results in table
+out_dat <- data.frame(RSE, R_sq, adj_R_sq)
+rownames(out_dat) <- c("model1", "model2", "model3", "model4", "model5", "model6")
+pander(out_dat)
+```
+
+R squared value will favour more complex models, while the adjusted R squared value will penalise models with a higher number of predictors - adding another predictor will need to significantly improve model fit. For both measures, a higher value suggests the model accounts for more of the variation present in the data,
+
+Using R squared criteria, our ranked selection of models is:
+
+1.  `model6`
+2.  `model5`
+3.  `model4`
+4.  `model3`
+5.  `model2`
+6.  `model1`
+
+And using the adjusted R squared criteria, our ranked selection is:
+
+1.  `model5`
+2.  `model3`
+3.  `model6`
+4.  `model4`
+5.  `model1`
+6.  `model2`
+
+The ranked selection from the adjusted R squared will be used for our model selection, balancing model parsimony, and the best fitting model for the data.
+
+#### BIC Value Comparison
+
+```{r}
+pander(BIC(model1, model2 ,model3, model4, model5, model6))
+```
+
+-   With BIC, a lower value indicates a more preferred/better fitting model, but BIC selection penalises models with a higher parameter count, so we will be looking for significant differences between model pairs.
+
+-   As with AIC selection, `model5` and `model6` have the lowest BIC values, with `model5` being the lower of the two by 6. The remaining models have BIC values with a difference greater than 10 from those of models 5 and 6, making them very unlikely to be better fitting models.
+
+-   All model pairs have a value difference between 2 and 6, with each of the lower parameter count models having the lower value. Using the BIC rule of thumb, this would suggest that between each model pair, there is a positive indication that the model with the lower number of parameters is preferred.
+
+-   Model ranking:
+
+    1.  `model5`
+    2.  `model6`
+    3.  `model1`
+    4.  `model2`
+    5.  `model3`
+    6.  `model4`
+
+#### Model Similarities and Differences
+
+```{r}
+rank <- c(1:6)
+AIC <- c("model5", "model6", "model4", "model3", "model1", "model2")
+R2 <- c("model5", "model3", "model6", "model4", "model1", "model2")
+BIC <- c("model5", "model6", "model1", "model2", "model3", "model4")
+
+model.comparison <- data.frame(rank, AIC, R2, BIC)
+pander(model.comparison)
+```
+
+All model selection criteria rank `model5` as the model that best fits the data, while `model6` is in the top 3 (2nd for AIC and BIC, 3rd for R squared), suggesting that `log(lstatinv)` is a better choice of variable for the data than `lstat` and `lstatinv`. Both AIC and BIC rank models at a similar place to their pair model, AIC ranks the models using `lstatinv` higher than those using `lstat`, while BIC does the reverse of this. The adjusted R squared shows a second preference for `model3`, the simpler model of its pair, while AIC and BIC rank this much lower, at 4th and 5th respectively. While the model covers more of the variance present in the data, however isn't a very accurate predictor of the response.
+
+#### The Explanatory Variable `age` in `model6`
+
+```{r}
+anova(model6)
+summary(model6)
+```
+
+ANOVA is testing for significant differences in means across group levels, and the p-value comes from the sum of squares, calculated with an F distribution test, with the variable tested as it enters the model.
+
+Summary of the linear model tests for significant differences the between the group mean and the intercept, using t-tests. The variable is tested with all other variables present in the model.
+
+The ANOVA found that there are significant differences in means across group levels for `age`, while summary did not find that there are significant differences between the group mean and the intercept.
+
+#### `model5` and `model6` Comparison
+
+```{r}
+anova(model5, model6)
+summary(model6)
+```
+
+The comparative ANOVA between `model5` and `model6` suggests that there is no statistically significant different of group means between the models (by p-value), so the inclusion of age as a predictor may not have a significant influence on the response, and doesn't necessarily capture significant portion of variance within the data. The F-statistic is relatively low (less than 1), which would indicate that there isn't a significant difference between group means.
+
+The summary for `model6` would also suggest that there is not a significant difference between group means when `age` is included or excluded as a predictor in the model. The t-test of the summary is relatively low (also less than one), which supports this.
+
+## Part 2 - `model3`
+
+#### R^2^ Value Interpretation
+
+```{r}
+R_sq[3]
+```
+
+72.67% of the variation present in the `Boston` dataset is explained by the predictors `dis`, `lstatinv`, `ptratio`, and `rm`
+
+#### Confidence and Prediction Intervals
+
+```{r}
+meanBoston <- data.frame(medv = mean(Boston$medv), dis = mean(Boston$dis),
+                  lstatinv = mean(lstatinv), ptratio = mean(Boston$ptratio),
+                  rm = mean(Boston$rm))
+
+# 95% confidence interval
+predict(model3, newdata=meanBoston, interval = "confidence")
+
+# 95% prediction interval
+predict(model3, newdata=meanBoston, interval = "prediction")
+```
+
+For the next four questions (Q11-14), use matrix methods to reproduce for `model3` some of the standard results from the `lm()` command.
+
+#### Design Matrix, and First 10 Rows
+
+```{r}
+X <- model.matrix(medv ~ dis + lstatinv + ptratio + rm, data = Boston)
+head(X, 10)
+```
+
+#### LSE
+
+```{r}
+library(matlib)
+
+y <- Boston$medv
+beta_hat <- solve(t(X) %*% X) %*% t(X) %*% y
+pander(data.frame(beta_hat))
+```
+
+#### Predicted Values, and First 10
+
+Calculate the predicted values, ˆy = X ˆβ, and print out the first 10.
+
+```{r}
+y_hat = X %*% beta_hat
+head(y_hat, 10)
+```
+
+#### RSE, and Covariance Matrix
+
+Calculate and print the residual standard error (RSE), then calculate the covariance matrix of ˆβ,
+
+Var( ˆβ) = σ2(XT X)−1.
+
+Given Var( ˆβ), calculate and print the standard errors of the estimated regression coefficients, SE( ˆβ)
+
+```{r}
+n <- length(y)
+p <- ncol(X)
+RSE <- sqrt(SSE/(n-p))
+pander(c(RSE=RSE, df=n-p))
+```
+
+```{r}
+Var_beta_hat <- as.numeric(RSE^2)*solve(t(X) %*% X)
+Var_beta_hat
+```
+
+```{r}
+SE = c(sqrt(Var_beta_hat[1,1]),sqrt(Var_beta_hat[2,2]),
+       sqrt(Var_beta_hat[3,3]), sqrt(Var_beta_hat[4,4]),
+       sqrt(Var_beta_hat[5,5]))
+pander(data.frame(beta_hat, SE))
+```
+
+For the next three questions (Q15-17), make use of the diagnostic metrics available in the `augment()` function from package broom. You will probably find it helpful to use syntax from the tidyverse package as well; for example, to add index numbers to the rows of data (as used in the lecture notes document “Diagnostics for linear regression”). You should also include specific diagnostic plots, as appropriate. As above, only consider `model3` for these questions:
+
+![](images/clipboard-1710102116.png)
+
+```{r}
+library(tidyverse)
+library(broom)
+```
+
+#### Maximum Response Values of Boston
+
+a\. State the maximum value of the response variable medv in the Boston data.
+
+```{r}
+max(Boston$medv)
+```
+
+b\. Print out diagnostic information about the five observations with the largest fitted values from `model3`.
+
+```{r}
+model.diag.metrics <- augment(model3)
+
+model.diag.metrics <- model.diag.metrics %>%
+  mutate(index = 1:nrow(model.diag.metrics)) %>%
+  select(index, everything()) %>%
+  arrange(desc(.fitted))
+
+head(model.diag.metrics, 5)
+```
+
+#### Residuals Discussion
+
+a\. Print out diagnostic information about the five observations with the largest (absolute value) residuals from `model3`.
+
+```{r}
+model.diag.metrics <- model.diag.metrics %>%
+  arrange(desc(.resid))
+
+head(model.diag.metrics, 5)
+```
+
+b\. Print diagnostic plot 1, which displays Residuals vs Fitted values.
+
+```{r}
+plot(model3, 1)
+```
+
+c\. How many observations have standardized residuals greater than 3 in absolute value, indicating they may be possible outliers?
+
+```{r}
+outliers <- model.diag.metrics %>%
+  filter(.std.resid < -3 | .std.resid > 3) %>%
+  nrow()
+
+outliers
+```
+
+d\. What percentage of the data (to 2dp) are possible outliers, using the definition from Q16c?
+
+```{r}
+outlier.pct <- 5/506 * 100
+paste(round(outlier.pct, 2), "%", sep = "")
+```
+
+#### Leverages
+
+a\. Print out diagnostic information about the five observations with the largest leverages from `model3`.
+
+```{r}
+model.diag.metrics <- model.diag.metrics %>%
+  arrange(desc(.hat))
+
+head(model.diag.metrics, 5)
+```
+
+b\. Print diagnostic plot 5, which displays the (standardized) Residuals vs Leverages.
+
+```{r}
+plot(model3, 5)
+```
+
+c\. Calculate the value 2p/n that identifies observations with “high leverage”. How many times bigger (to 2dp) than 2p/n is the highest leverage value?
+
+```{r}
+paste("The highest leverage value is", 
+      round(model.diag.metrics$.hat[1] / (2*p3/n), 2), 
+      "times the estimate for high leverage observations")
+```
+
+#### Problematic Features of Boston?
+
+The residual plot shows an approximate horizontal line at zero, with some slight lifting at the greater end of the fitted values, so there seems to be a linear relationship with very little deviation between the predictors and the response variable.
+
+The residuals plot and leverage plot identify a few variables with extreme values, at indices `369`, `372`, `373`, `162`, and `41`. `369`, `162`, and `41` are all values within the top 5 highest leverages, and `369`, `372`, and `373` have the highest residual values.
+
+Despite these issues, I would recommend `model5` as the model that best fits the data, which includes parameters `dis`, `log(lstatinv)`, `ptratio`, and `rm`. As we can see from previous analysis, the inclusion of the predictor `age` in the model does not suggest a significant difference between group means when compared to the model excluding it, and all measures of model selection criteria, AIC, BIC, and adjusted R squared, all selected `model5` as their preferred model.
